@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Fortnite風ゲーム</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #222; }
+  canvas { display: block; }
+
+  #ui {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    color: white;
+    font-size: 20px;
+    z-index: 10;
+  }
+
+  #pauseBtn {
+    margin-right: 10px;
+    font-size: 18px;
+  }
+
+  #home {
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.9);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 20;
+  }
+
+  button {
+    padding: 10px 20px;
+    font-size: 20px;
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div id="home">
+  <h1>Fortnite風ミニゲーム</h1>
+  <p id="highScoreText"></p>
+  <button onclick="startGame()">スタート</button>
+</div>
+
+<div id="ui">
+  <button id="pauseBtn">⏸</button>
+  スコア: <span id="score">0</span>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let player, bullets, enemies;
+let paused = false;
+let score = 0;
+let highScore = localStorage.getItem("highScore") || 0;
+
+document.getElementById("highScoreText").textContent =
+  "ハイスコア: " + highScore;
+
+function startGame() {
+  player = { x: 300, y: 300, size: 20, speed: 4 };
+  bullets = [];
+  enemies = [];
+  score = 0;
+  paused = false;
+  document.getElementById("score").textContent = score;
+  document.getElementById("home").style.display = "none";
+}
+
+// 敵生成
+setInterval(() => {
+  if (!paused && player) {
+    enemies.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: 20,
+      speed: 1
+    });
+  }
+}, 1000);
+
+// タッチ操作
+let moveTouch = null;
+
+canvas.addEventListener("touchstart", e => {
+  for (let t of e.touches) {
+    if (t.clientX < canvas.width / 2) {
+      moveTouch = t;
+    } else {
+      shoot(t.clientX, t.clientY);
+    }
+  }
+});
+
+canvas.addEventListener("touchmove", e => {
+  if (moveTouch) {
+    let t = [...e.touches].find(t => t.identifier === moveTouch.identifier);
+    if (t) {
+      player.x = t.clientX;
+      player.y = t.clientY;
+    }
+  }
+});
+
+canvas.addEventListener("touchend", () => {
+  moveTouch = null;
+});
+
+function shoot(x, y) {
+  bullets.push({
+    x: player.x,
+    y: player.y,
+    dx: (x - player.x) / 20,
+    dy: (y - player.y) / 20
+  });
+}
+
+function update() {
+  bullets.forEach(b => {
+    b.x += b.dx;
+    b.y += b.dy;
+  });
+
+  enemies.forEach(e => {
+    let dx = player.x - e.x;
+    let dy = player.y - e.y;
+    let dist = Math.sqrt(dx*dx + dy*dy);
+    e.x += dx / dist * e.speed;
+    e.y += dy / dist * e.speed;
+  });
+
+  bullets.forEach((b, bi) => {
+    enemies.forEach((e, ei) => {
+      let dx = b.x - e.x;
+      let dy = b.y - e.y;
+      if (Math.sqrt(dx*dx + dy*dy) < 20) {
+        enemies.splice(ei, 1);
+        bullets.splice(bi, 1);
+
+        score += 10;
+        document.getElementById("score").textContent = score;
+
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem("highScore", highScore);
+        }
+      }
+    });
+  });
+}
+
+function draw() {
+  ctx.fillStyle = "#222";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (!player) return;
+
+  ctx.fillStyle = "lime";
+  ctx.fillRect(player.x, player.y, player.size, player.size);
+
+  ctx.fillStyle = "yellow";
+  bullets.forEach(b => ctx.fillRect(b.x, b.y, 5, 5));
+
+  ctx.fillStyle = "red";
+  enemies.forEach(e => ctx.fillRect(e.x, e.y, e.size, e.size));
+}
+
+function loop() {
+  if (!paused) update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ポーズボタン
+const btn = document.getElementById("pauseBtn");
+btn.addEventListener("click", () => {
+  paused = !paused;
+  btn.textContent = paused ? "▶" : "⏸";
+});
+</script>
+</body>
+</html>
